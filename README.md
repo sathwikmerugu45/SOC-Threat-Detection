@@ -243,19 +243,3 @@ soc-dashboard/
 ```
 
 ---
-
-## Talking Points for Interviews
-
-- **Why rule-based detection?** It's explainable and tunable — every alert
-  has a documented "why" (the `evidence` field), which matters for analyst
-  trust and for tuning false-positive rates, unlike opaque ML scores.
-- **Why these 5 rules?** They map to the most common attack stages
-  (recon → initial access → impact → lateral movement → exfiltration),
-  giving end-to-end "cyber kill chain" coverage.
-- **Idempotent detection / dedup logic** mirrors how real SIEMs avoid
-  alert fatigue from re-processing the same data.
-- **Schema design choices**: flow-level storage (not raw packets) keeps the
-  dataset small and queries fast, consistent with how CICFlowMeter / NetFlow
-  based detection works in production.
-- **Extensibility**: adding a new rule = one new module + one row in
-  `seed.py`'s `DEFAULT_RULES` — the engine picks it up automatically.
