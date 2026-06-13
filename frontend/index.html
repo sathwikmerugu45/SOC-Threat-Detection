@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOC Threat Detection Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="logo">🛡️</span>
+      <h1>SOC Threat Detection Dashboard</h1>
+    </div>
+    <div class="topbar-right">
+      <button id="runDetectionBtn" class="btn btn-primary">Run Detection</button>
+      <label class="upload-label">
+        Upload CSV
+        <input type="file" id="csvUpload" accept=".csv" hidden />
+      </label>
+    </div>
+  </header>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="container">
+
+    <!-- Summary cards -->
+    <section class="summary-cards" id="summaryCards">
+      <div class="card">
+        <div class="card-label">Total Alerts</div>
+        <div class="card-value" id="statTotalAlerts">–</div>
+      </div>
+      <div class="card">
+        <div class="card-label">New / Untriaged</div>
+        <div class="card-value" id="statNewAlerts">–</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total Flows Ingested</div>
+        <div class="card-value" id="statTotalFlows">–</div>
+      </div>
+      <div class="card card-severity">
+        <div class="card-label">By Severity</div>
+        <div class="severity-breakdown" id="severityBreakdown">–</div>
+      </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="charts-grid">
+      <div class="chart-box">
+        <h3>Alerts Over Time</h3>
+        <canvas id="alertsTimeChart"></canvas>
+      </div>
+      <div class="chart-box">
+        <h3>Alerts by Rule</h3>
+        <canvas id="alertsByRuleChart"></canvas>
+      </div>
+      <div class="chart-box">
+        <h3>Top Source IPs</h3>
+        <canvas id="topIpsChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Filters -->
+    <section class="filters">
+      <select id="filterSeverity">
+        <option value="">All Severities</option>
+        <option value="critical">Critical</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <select id="filterStatus">
+        <option value="">All Statuses</option>
+        <option value="new">New</option>
+        <option value="investigating">Investigating</option>
+        <option value="resolved">Resolved</option>
+        <option value="false_positive">False Positive</option>
+      </select>
+      <select id="filterRule">
+        <option value="">All Rules</option>
+      </select>
+      <button id="applyFiltersBtn" class="btn">Apply Filters</button>
+      <button id="refreshBtn" class="btn">Refresh</button>
+    </section>
+
+    <!-- Alerts table -->
+    <section class="alerts-section">
+      <h3>Alerts <span id="alertsCount"></span></h3>
+      <div class="table-wrapper">
+        <table id="alertsTable">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Severity</th>
+              <th>Rule</th>
+              <th>Title</th>
+              <th>Source IP</th>
+              <th>Dest IP:Port</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="alertsTableBody">
+            <tr><td colspan="8" class="empty-row">Loading alerts…</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button id="prevPageBtn" class="btn">&laquo; Prev</button>
+        <span id="pageInfo">Page 1</span>
+        <button id="nextPageBtn" class="btn">Next &raquo;</button>
+      </div>
+    </section>
+
+    <!-- Alert detail modal -->
+    <div id="alertModal" class="modal hidden">
+      <div class="modal-content">
+        <button class="modal-close" id="modalCloseBtn">&times;</button>
+        <h3 id="modalTitle">Alert Details</h3>
+        <div id="modalBody"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="js/dashboard.js"></script>
+  <script src="js/alerts.js"></script>
+</body>
+</html>

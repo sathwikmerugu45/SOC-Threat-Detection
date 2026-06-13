@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Data files (large CICIDS2017 CSVs - don't commit these)
+data/*.csv
+!data/synthetic_test_data.csv
+
+# Env files
+.env
+
+# OS
+.DS_Store
