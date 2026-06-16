@@ -21,6 +21,7 @@ detection engine never has to deal with raw CSV quirks.
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import math
 import os
@@ -28,7 +29,6 @@ import random
 from datetime import datetime, timedelta
 from typing import Optional
 
-import pandas as pd
 from sqlalchemy.orm import Session
 
 from app.models import FlowRecord
@@ -139,7 +139,7 @@ def _parse_timestamp(val) -> Optional[datetime]:
     D/M/YYYY is included as a fallback for non-US-formatted variants
     that appear in some cleaned/re-exported copies of the dataset.
     """
-    if pd.isna(val):
+    if val is None or (isinstance(val, str) and val.strip() == ""):
         return None
     if isinstance(val, datetime):
         return val
@@ -160,6 +160,7 @@ def _parse_timestamp(val) -> Optional[datetime]:
             continue
     # Last resort: let pandas try to figure it out
     try:
+        import pandas as pd
         return pd.to_datetime(s).to_pydatetime()
     except Exception:
         return None
@@ -205,9 +206,8 @@ def _synthesize_protocol(dst_port: Optional[int]) -> int:
     return 6  # TCP
 
 
-def _detect_missing_columns(df: pd.DataFrame) -> dict:
+def _detect_missing_columns(cols: set[str]) -> dict:
     """Detect which critical columns are missing after normalization+rename."""
-    cols = set(df.columns)
     return {
         "src_ip": "src_ip" not in cols,
         "dst_ip": "dst_ip" not in cols,
@@ -234,122 +234,145 @@ def load_cicids_csv(
     synthesizes realistic placeholder values so the detection engine and
     dashboard work properly.
     """
-    df = pd.read_csv(file_path, low_memory=False, nrows=max_rows)
+    # 1. Quick, memory-efficient count of lines to determine capture time steps
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+            total_rows = sum(1 for _ in f) - 1  # subtract header row
+    except Exception:
+        total_rows = 10000  # fallback estimation
 
-    # Normalize column names, then map to our schema. Unmapped columns
-    # are dropped silently - this is expected (CICIDS has ~80 columns,
-    # we use a focused subset).
-    df.columns = [_normalize_col(c) for c in df.columns]
-    rename_map = {src: dst for src, dst in COLUMN_MAP.items() if src in df.columns}
-    df = df.rename(columns=rename_map)
+    if max_rows is not None:
+        total_rows = min(total_rows, max_rows)
 
-    missing = _detect_missing_columns(df)
-    synthesizing = any(missing.values())
-
-    if synthesizing:
-        missing_names = [k for k, v in missing.items() if v]
-        logger.warning(
-            "CSV %s is missing columns: %s — synthesizing placeholder values.",
-            os.path.basename(file_path),
-            ", ".join(missing_names),
-        )
-
-    # Pre-compute base time for timestamp synthesis
     base_time = _base_time_from_filename(file_path)
-    # Spread rows across a ~4 hour capture window (typical CICIDS2017 session)
-    total_rows = len(df)
     time_step_seconds = (4 * 3600) / max(total_rows, 1)
 
     rows_ingested = 0
     rows_skipped = 0
     buffer = []
 
-    for idx, (_, row) in enumerate(df.iterrows()):
-        label_raw = row.get("label")
-        label = str(label_raw).strip() if pd.notna(label_raw) else None
+    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+        reader = csv.DictReader(f)
+        if not reader.fieldnames:
+            return 0, 0
 
-        # --- Resolve src_ip ---
-        if missing["src_ip"]:
-            src_ip = _synthesize_src_ip(label or "BENIGN", idx)
-        else:
-            src_ip = row.get("src_ip")
-            if not isinstance(src_ip, str):
-                rows_skipped += 1
-                continue
-            src_ip = src_ip.strip()
+        # Create mapping from original header names to clean schema names
+        header_map = {}
+        for h in reader.fieldnames:
+            norm = _normalize_col(h)
+            if norm in COLUMN_MAP:
+                header_map[h] = COLUMN_MAP[norm]
 
-        # --- Resolve dst_ip ---
-        dst_port_raw = _safe_int(row.get("dst_port"))
-        if missing["dst_ip"]:
-            dst_ip = _synthesize_dst_ip(dst_port_raw, idx)
-        else:
-            dst_ip = row.get("dst_ip")
-            if not isinstance(dst_ip, str):
-                rows_skipped += 1
-                continue
-            dst_ip = dst_ip.strip()
+        mapped_targets = set(header_map.values())
+        missing = _detect_missing_columns(mapped_targets)
+        synthesizing = any(missing.values())
 
-        # --- Resolve timestamp ---
-        if missing["timestamp"]:
-            # Spread flows evenly across the capture window, with small
-            # random jitter for realism
-            offset_sec = idx * time_step_seconds
-            ts = base_time + timedelta(seconds=offset_sec)
-        else:
-            ts = _parse_timestamp(row.get("timestamp"))
-            if ts is None:
-                rows_skipped += 1
-                continue
+        if synthesizing:
+            missing_names = [k for k, v in missing.items() if v]
+            logger.warning(
+                "CSV %s is missing columns: %s — synthesizing placeholder values.",
+                os.path.basename(file_path),
+                ", ".join(missing_names),
+            )
 
-        # --- Resolve other optional missing fields ---
-        if missing["src_port"]:
-            src_port = 40000 + (idx % 20000)
-        else:
-            src_port = _safe_int(row.get("src_port"))
+        for idx, row in enumerate(reader):
+            if max_rows is not None and rows_ingested >= max_rows:
+                break
 
-        if missing["protocol"]:
-            protocol = _synthesize_protocol(dst_port_raw)
-        else:
-            protocol = _safe_int(row.get("protocol"))
+            # Map the row keys to target schema keys
+            mapped_row = {}
+            for orig_key, val in row.items():
+                target_key = header_map.get(orig_key)
+                if target_key:
+                    mapped_row[target_key] = val
 
-        if missing["flow_id"]:
-            flow_id = f"{src_ip}-{dst_ip}-{src_port or 0}-{dst_port_raw or 0}-{protocol or 6}"
-        else:
-            fid = row.get("flow_id")
-            flow_id = str(fid) if pd.notna(fid) else None
+            label_raw = mapped_row.get("label")
+            label = str(label_raw).strip() if (label_raw is not None and label_raw != "") else None
 
-        record = FlowRecord(
-            flow_id=flow_id,
-            src_ip=src_ip,
-            src_port=src_port,
-            dst_ip=dst_ip,
-            dst_port=dst_port_raw,
-            protocol=protocol,
-            timestamp=ts,
-            flow_duration=_safe_int(row.get("flow_duration")),
-            total_fwd_packets=_safe_int(row.get("total_fwd_packets")),
-            total_bwd_packets=_safe_int(row.get("total_bwd_packets")),
-            total_length_fwd_packets=_safe_float(row.get("total_length_fwd_packets")),
-            total_length_bwd_packets=_safe_float(row.get("total_length_bwd_packets")),
-            flow_bytes_per_sec=_safe_float(row.get("flow_bytes_per_sec")),
-            flow_packets_per_sec=_safe_float(row.get("flow_packets_per_sec")),
-            syn_flag_count=_safe_int(row.get("syn_flag_count")),
-            ack_flag_count=_safe_int(row.get("ack_flag_count")),
-            rst_flag_count=_safe_int(row.get("rst_flag_count")),
-            fin_flag_count=_safe_int(row.get("fin_flag_count")),
-            label=label,
-        )
-        buffer.append(record)
-        rows_ingested += 1
+            # --- Resolve src_ip ---
+            if missing["src_ip"]:
+                src_ip = _synthesize_src_ip(label or "BENIGN", idx)
+            else:
+                src_ip = mapped_row.get("src_ip")
+                if src_ip is None or not isinstance(src_ip, str) or src_ip.strip() == "" or src_ip.strip().lower() in ("nan", "infinity"):
+                    rows_skipped += 1
+                    continue
+                src_ip = src_ip.strip()
 
-        if len(buffer) >= batch_size:
+            # --- Resolve dst_ip ---
+            dst_port_raw = _safe_int(mapped_row.get("dst_port"))
+            if missing["dst_ip"]:
+                dst_ip = _synthesize_dst_ip(dst_port_raw, idx)
+            else:
+                dst_ip = mapped_row.get("dst_ip")
+                if dst_ip is None or not isinstance(dst_ip, str) or dst_ip.strip() == "" or dst_ip.strip().lower() in ("nan", "infinity"):
+                    rows_skipped += 1
+                    continue
+                dst_ip = dst_ip.strip()
+
+            # --- Resolve timestamp ---
+            if missing["timestamp"]:
+                # Spread flows evenly across the capture window, with small
+                # random jitter for realism
+                offset_sec = idx * time_step_seconds
+                ts = base_time + timedelta(seconds=offset_sec)
+            else:
+                ts = _parse_timestamp(mapped_row.get("timestamp"))
+                if ts is None:
+                    rows_skipped += 1
+                    continue
+
+            # --- Resolve other optional missing fields ---
+            if missing["src_port"]:
+                src_port = 40000 + (idx % 20000)
+            else:
+                src_port = _safe_int(mapped_row.get("src_port"))
+
+            if missing["protocol"]:
+                protocol = _synthesize_protocol(dst_port_raw)
+            else:
+                protocol = _safe_int(mapped_row.get("protocol"))
+
+            if missing["flow_id"]:
+                flow_id = f"{src_ip}-{dst_ip}-{src_port or 0}-{dst_port_raw or 0}-{protocol or 6}"
+            else:
+                fid = mapped_row.get("flow_id")
+                flow_id = str(fid) if (fid is not None and str(fid).strip() != "") else None
+
+            record = FlowRecord(
+                flow_id=flow_id,
+                src_ip=src_ip,
+                src_port=src_port,
+                dst_ip=dst_ip,
+                dst_port=dst_port_raw,
+                protocol=protocol,
+                timestamp=ts,
+                flow_duration=_safe_int(mapped_row.get("flow_duration")),
+                total_fwd_packets=_safe_int(mapped_row.get("total_fwd_packets")),
+                total_bwd_packets=_safe_int(mapped_row.get("total_bwd_packets")),
+                total_length_fwd_packets=_safe_float(mapped_row.get("total_length_fwd_packets")),
+                total_length_bwd_packets=_safe_float(mapped_row.get("total_length_bwd_packets")),
+                flow_bytes_per_sec=_safe_float(mapped_row.get("flow_bytes_per_sec")),
+                flow_packets_per_sec=_safe_float(mapped_row.get("flow_packets_per_sec")),
+                syn_flag_count=_safe_int(mapped_row.get("syn_flag_count")),
+                ack_flag_count=_safe_int(mapped_row.get("ack_flag_count")),
+                rst_flag_count=_safe_int(mapped_row.get("rst_flag_count")),
+                fin_flag_count=_safe_int(mapped_row.get("fin_flag_count")),
+                label=label,
+            )
+            buffer.append(record)
+            rows_ingested += 1
+
+            if len(buffer) >= batch_size:
+                db.bulk_save_objects(buffer)
+                db.commit()
+                db.expunge_all()  # Clear SQLAlchemy identity map to free up memory
+                buffer = []
+
+        if buffer:
             db.bulk_save_objects(buffer)
             db.commit()
-            buffer = []
-
-    if buffer:
-        db.bulk_save_objects(buffer)
-        db.commit()
+            db.expunge_all()
 
     logger.info(
         "Finished %s: ingested=%d, skipped=%d (synthesized=%s)",
