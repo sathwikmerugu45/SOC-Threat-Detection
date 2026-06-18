@@ -361,3 +361,198 @@ tbody tr:hover {
 .toast.hidden {
   display: none;
 }
+
+/* ── Dataset Download Panel ───────────────────────────────────────────────── */
+.dataset-banner {
+  background: linear-gradient(135deg, #0d1f35 0%, #111a28 100%);
+  border: 1px solid #1e3a5f;
+  border-radius: 10px;
+  margin: 16px 0 20px;
+  overflow: hidden;
+}
+
+.dataset-banner-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  cursor: pointer;
+  user-select: none;
+  gap: 12px;
+  transition: background 0.15s;
+}
+
+.dataset-banner-header:hover {
+  background: rgba(59, 130, 246, 0.06);
+}
+
+.dataset-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.dataset-icon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.dataset-banner-title strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.dataset-subtitle {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  display: block;
+}
+
+.dataset-chevron {
+  font-size: 11px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  transition: transform 0.2s;
+}
+
+/* ── Body ── */
+.dataset-body {
+  padding: 0 18px 18px;
+  border-top: 1px solid #1e3a5f;
+}
+
+/* ── Workflow steps ── */
+.dataset-workflow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0 18px;
+  flex-wrap: wrap;
+}
+
+.workflow-step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  border-radius: 6px;
+  padding: 7px 12px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  background: var(--accent);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.workflow-arrow {
+  color: var(--text-dim);
+  font-size: 16px;
+}
+
+/* ── File groups ── */
+.dataset-files {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dataset-group-label {
+  margin: 0 0 10px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.dataset-note {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+
+.dataset-note a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.dataset-note a:hover {
+  text-decoration: underline;
+}
+
+/* Quick-start single link */
+.dataset-group > .dataset-link {
+  display: inline-flex;
+}
+
+/* Grid for the 8 daily files */
+.dataset-links-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+}
+
+/* Individual download card */
+.dataset-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--panel-border);
+  border-radius: 7px;
+  padding: 10px 12px;
+  text-decoration: none;
+  color: var(--text);
+  font-size: 13px;
+  transition: background 0.15s, border-color 0.15s, transform 0.12s;
+  cursor: pointer;
+}
+
+.dataset-link:hover {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.4);
+  transform: translateY(-1px);
+}
+
+.dataset-link:active {
+  transform: translateY(0);
+}
+
+.dl-icon {
+  font-size: 16px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.dl-name {
+  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dl-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+

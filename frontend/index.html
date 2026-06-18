@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SOC Threat Detection Dashboard</title>
+  <meta name="description" content="Rule-based SOC dashboard for ingesting CICIDS2017 network flow data, running threat detection rules, and triaging alerts." />
   <link rel="stylesheet" href="css/style.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 </head>
@@ -25,6 +26,107 @@
   <div id="toast" class="toast hidden"></div>
 
   <main class="container">
+
+    <!-- Dataset download banner -->
+    <section class="dataset-banner">
+      <div class="dataset-banner-header" id="datasetToggle">
+        <div class="dataset-banner-title">
+          <span class="dataset-icon">📦</span>
+          <div>
+            <strong>Get the CICIDS2017 Dataset</strong>
+            <span class="dataset-subtitle">No data loaded yet? Download a CSV, upload it, then run detection.</span>
+          </div>
+        </div>
+        <span class="dataset-chevron" id="datasetChevron">▼</span>
+      </div>
+
+      <div class="dataset-body" id="datasetBody">
+        <div class="dataset-workflow">
+          <div class="workflow-step">
+            <span class="step-num">1</span>
+            <span>Download a CSV below</span>
+          </div>
+          <div class="workflow-arrow">→</div>
+          <div class="workflow-step">
+            <span class="step-num">2</span>
+            <span>Click <strong>Upload CSV</strong> (top-right)</span>
+          </div>
+          <div class="workflow-arrow">→</div>
+          <div class="workflow-step">
+            <span class="step-num">3</span>
+            <span>Click <strong>Run Detection</strong></span>
+          </div>
+        </div>
+
+        <div class="dataset-files">
+          <!-- Synthetic / quick-start -->
+          <div class="dataset-group">
+            <h4 class="dataset-group-label">Quick Start (synthetic, ~36 KB)</h4>
+            <a class="dataset-link" id="dl-synthetic"
+               href="https://raw.githubusercontent.com/sathwikmerugu45/SOC-Threat-Detection/main/data/synthetic_test_data.csv"
+               download="synthetic_test_data.csv" target="_blank">
+              <span class="dl-icon">⬇</span>
+              <span class="dl-name">synthetic_test_data.csv</span>
+              <span class="dl-meta">~36 KB · one example of every attack type</span>
+            </a>
+          </div>
+
+          <!-- Full CICIDS2017 daily files -->
+          <div class="dataset-group">
+            <h4 class="dataset-group-label">Full CICIDS2017 Dataset (via Kaggle)</h4>
+            <p class="dataset-note">
+              These link to the
+              <a href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset" target="_blank" rel="noopener">Kaggle mirror</a>
+              of the CICIDS2017 dataset. Free Kaggle account required for bulk download.
+              You can also download directly from the
+              <a href="https://www.unb.ca/cic/datasets/ids-2017.html" target="_blank" rel="noopener">official CIC site</a>.
+            </p>
+            <div class="dataset-links-grid">
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Monday-WorkingHours.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Monday-WorkingHours.csv</span>
+                <span class="dl-meta">~169 MB · benign baseline</span>
+              </a>
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Tuesday-WorkingHours.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Tuesday-WorkingHours.csv</span>
+                <span class="dl-meta">~129 MB · FTP &amp; SSH Patator</span>
+              </a>
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Wednesday-workingHours.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Wednesday-WorkingHours.csv</span>
+                <span class="dl-meta">~215 MB · DoS &amp; Slowloris</span>
+              </a>
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Thursday-WorkingHours-Morning-WebAttacks.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Thursday-Morning-WebAttacks.csv</span>
+                <span class="dl-meta">~50 MB · SQL injection, XSS</span>
+              </a>
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Thursday-WorkingHours-Afternoon-Infilteration.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Thursday-Afternoon-Infiltration.csv</span>
+                <span class="dl-meta">~79 MB · infiltration &amp; exfil</span>
+              </a>
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Friday-WorkingHours-Morning.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Friday-Morning.csv</span>
+                <span class="dl-meta">~56 MB · port scan</span>
+              </a>
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Friday-WorkingHours-Afternoon-PortScan.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Friday-Afternoon-PortScan.csv</span>
+                <span class="dl-meta">~73 MB · heavy port scan</span>
+              </a>
+              <a class="dataset-link" href="https://www.kaggle.com/datasets/chethuhn/network-intrusion-dataset?select=Friday-WorkingHours-Afternoon-DDos.pcap_ISCX.csv" target="_blank" rel="noopener">
+                <span class="dl-icon">⬇</span>
+                <span class="dl-name">Friday-Afternoon-DDoS.csv</span>
+                <span class="dl-meta">~74 MB · DDoS traffic</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <!-- Summary cards -->
     <section class="summary-cards" id="summaryCards">
@@ -127,5 +229,19 @@
 
   <script src="js/dashboard.js"></script>
   <script src="js/alerts.js"></script>
+  <script>
+    // Collapsible dataset panel
+    (function () {
+      const toggle = document.getElementById('datasetToggle');
+      const body   = document.getElementById('datasetBody');
+      const chev   = document.getElementById('datasetChevron');
+      let open = true;
+      toggle.addEventListener('click', function () {
+        open = !open;
+        body.style.display = open ? '' : 'none';
+        chev.textContent   = open ? '\u25bc' : '\u25b6';
+      });
+    })();
+  </script>
 </body>
 </html>
